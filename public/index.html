@@ -1,0 +1,1725 @@
+
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>공공콘텐츠 리스크 X-Ray</title>
+<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+
+<style>
+* { box-sizing:border-box; }
+body { margin:0; font-family:"Malgun Gothic",sans-serif; background:#F1F4F8; color:#263445; }
+header { height:70px; background:#17365D; color:white; display:flex; align-items:center; justify-content:space-between; padding:0 25px; }
+.layout { display:flex; min-height:calc(100vh - 70px); }
+aside { width:230px; background:white; padding:20px 14px; border-right:1px solid #ddd; flex-shrink:0; }
+aside h3 { color:#8793A3; font-size:12px; padding-left:10px; }
+nav { display:flex; flex-direction:column; gap:7px; }
+nav button { border:0; background:white; padding:13px; text-align:left; cursor:pointer; border-radius:7px; color:#455468; }
+nav button.active, nav button:hover { background:#17365D; color:white; }
+main { flex:1; min-width:0; padding:28px; }
+h1 { color:#17365D; font-size:25px; }
+h2 { color:#17365D; font-size:19px; }
+h3 { color:#17365D; font-size:16px; }
+.description { color:#758296; font-size:13px; margin-bottom:22px; }
+.panel,.stat-card { background:white; border:1px solid #E2E8EF; border-radius:11px; padding:20px; margin-bottom:17px; }
+.stats { display:grid; grid-template-columns:repeat(4,1fr); gap:14px; }
+.overview-recent { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
+.overview-recent .finding { margin:8px 0; }
+.overview-actions { display:flex; justify-content:flex-end; margin-top:10px; }
+@media(max-width:850px){.overview-recent{grid-template-columns:1fr;}}
+.stat-label { color:#758296; font-size:13px; }
+.stat-number { color:#17365D; font-size:28px; font-weight:bold; margin-top:10px; }
+.dashboard-grid { display:grid; grid-template-columns:1fr 1fr; gap:15px; }
+.notice { background:#FFF7E7; border:1px solid #EBD9A9; color:#85651C; padding:13px; border-radius:8px; font-size:13px; margin-bottom:18px; }
+button.primary { background:#17365D; color:white; border:0; border-radius:7px; padding:12px 18px; cursor:pointer; }
+button.primary:disabled { opacity:.5; cursor:wait; }
+input,select,textarea { width:100%; padding:11px; border:1px solid #D5DEE8; border-radius:7px; font-family:inherit; }
+.field { margin:15px 0; }
+.field label { display:block; font-size:13px; font-weight:bold; margin-bottom:7px; }
+.upload-area { border:2px dashed #AAB9CA; border-radius:12px; padding:30px; text-align:center; cursor:pointer; background:#FAFCFE; }
+.upload-area.dragover { background:#EAF2FC; border-color:#17365D; }
+.file-item { display:flex; align-items:center; gap:12px; border-bottom:1px solid #eee; padding:12px 0; }
+.file-preview { width:58px; height:58px; object-fit:cover; border-radius:6px; background:#eee; }
+.file-info { flex:1; min-width:0; font-size:13px; overflow-wrap:anywhere; }
+.file-info span { color:#8793A3; font-size:12px; display:block; }
+.file-delete { border:1px solid #E2BDBD; background:white; color:#A33; padding:8px; border-radius:6px; cursor:pointer; }
+.ocr-progress { background:#E6ECF2; height:9px; border-radius:10px; overflow:hidden; margin:10px 0; }
+.ocr-progress-bar { height:100%; width:0; background:#31836A; transition:width .2s; }
+.ocr-output { min-height:150px; line-height:1.7; resize:vertical; }
+.criteria-grid { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+.criteria-item { border:1px solid #E0E6ED; border-radius:8px; padding:12px; font-size:13px; }
+.criteria-item input { width:auto; margin-right:7px; }
+.comparison-grid { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
+.comparison-card { background:#F8FAFC; border:1px solid #DCE5EF; border-radius:9px; padding:15px; min-width:0; }
+.comparison-card h4 { margin:0 0 10px; color:#17365D; }
+.comparison-card pre { white-space:pre-wrap; word-break:break-word; font-family:inherit; line-height:1.7; margin:0; }
+.cross-summary { background:#F1F6FC; border:1px solid #C9D8E8; border-radius:9px; padding:17px; line-height:1.7; white-space:pre-wrap; word-break:break-word; }
+.cross-dashboard { display:grid; gap:14px; margin-top:14px; }
+.cross-hero { display:grid; grid-template-columns:190px 1fr; gap:16px; align-items:stretch; }
+.cross-risk { border-radius:10px; padding:18px; background:#F1F6FC; border:1px solid #C9D8E8; text-align:center; }
+.cross-risk strong { display:block; font-size:27px; margin-top:8px; color:#17365D; }
+.cross-risk small { color:#758296; }
+.cross-key { background:#F8FAFC; border:1px solid #E0E7EF; border-radius:10px; padding:16px; line-height:1.75; white-space:pre-wrap; }
+.cross-section { background:white; border:1px solid #E0E6ED; border-radius:9px; padding:15px; }
+.cross-section h4 { margin:0 0 9px; color:#17365D; }
+.cross-section pre { white-space:pre-wrap; word-break:break-word; font:inherit; line-height:1.75; margin:0; }
+.cross-section details { border-top:1px solid #E8EDF2; padding-top:12px; margin-top:12px; }
+.cross-section summary { cursor:pointer; color:#29496D; font-weight:bold; }
+.cross-check-count { display:inline-block; background:#FFF4DE; color:#875D16; border-radius:14px; padding:4px 9px; font-size:12px; margin-left:7px; }
+.cross-ai-details { margin-top:14px; }
+.cross-ai-details details { background:#F8FAFC; border:1px solid #E0E6ED; border-radius:8px; padding:13px; margin-top:9px; }
+.cross-ai-details summary { cursor:pointer; font-weight:bold; color:#29496D; }
+.cross-ai-details pre { white-space:pre-wrap; word-break:break-word; font:inherit; line-height:1.7; }
+@media(max-width:700px){.comparison-grid{grid-template-columns:1fr;}.cross-hero{grid-template-columns:1fr;}}
+.result-box { display:none; background:#EFF5FB; border:1px solid #C9D8E8; border-radius:9px; padding:17px; margin-top:15px; }
+.finding { padding:14px; border:1px solid #E1E6EC; border-radius:8px; margin:10px 0; background:white; }
+.finding p { font-size:13px; line-height:1.7; margin:8px 0; overflow-wrap:anywhere; }
+.finding small { color:#758296; line-height:1.6; }
+.tag { display:inline-block; padding:4px 8px; background:#FFF0D9; color:#94620D; border-radius:12px; font-size:11px; }
+.tag.hold { background:#E9EDF2; color:#526174; }
+.tag.review { background:#FCE9E5; color:#A34A35; }
+.empty { color:#8793A3; padding:18px 0; font-size:13px; }
+@media(max-width:850px) {
+ .stats { grid-template-columns:1fr 1fr; }
+ .dashboard-grid { grid-template-columns:1fr; }
+}
+@media(max-width:620px) {
+ .layout { display:block; }
+ aside { width:100%; }
+ nav { display:grid; grid-template-columns:1fr 1fr; }
+ main { padding:17px; }
+ .criteria-grid { grid-template-columns:1fr; }
+}
+
+/* ===== METAL BLUE / RAISED INSPECTION THEME ===== */
+:root {
+  --navy-950:#081625;
+  --navy-900:#0D2033;
+  --navy-850:#132B42;
+  --navy-800:#193A56;
+  --steel-700:#315B7B;
+  --steel-500:#6289A8;
+  --steel-300:#A8C2D7;
+  --ice-100:#EAF1F7;
+  --ink:#172B3D;
+  --muted:#667D91;
+  --line:#D4E0EA;
+  --accent:#2E78A8;
+}
+body {
+  background:linear-gradient(135deg,#E8EEF4 0%,#F4F7FA 48%,#E4ECF3 100%);
+  color:var(--ink);
+}
+header {
+  height:76px;
+  padding:0 28px;
+  background:
+    linear-gradient(180deg,rgba(255,255,255,.12),transparent 45%),
+    linear-gradient(110deg,#0A1B2C 0%,#173B59 52%,#0D263D 100%);
+  border-bottom:1px solid #54738D;
+  box-shadow:0 5px 18px rgba(8,22,37,.24), inset 0 1px 0 rgba(255,255,255,.16);
+  position:relative;
+  z-index:2;
+}
+header strong {
+  display:flex;
+  align-items:center;
+  gap:12px;
+  font-size:17px;
+  letter-spacing:.08em;
+  text-shadow:0 1px 2px rgba(0,0,0,.45);
+}
+header strong::before {
+  content:"⌕";
+  width:38px;height:38px;
+  display:grid;place-items:center;
+  border-radius:10px;
+  color:#DDF3FF;
+  font-size:26px;
+  background:linear-gradient(145deg,#527C9B,#1B3E5A 55%,#10283D);
+  border:1px solid #83A8C3;
+  box-shadow:inset 0 1px 2px rgba(255,255,255,.4),0 3px 7px rgba(0,0,0,.35);
+}
+header span {
+  color:#C4D8E8;
+  font-size:12px;
+  letter-spacing:.04em;
+}
+.layout { min-height:calc(100vh - 76px); }
+aside {
+  width:252px;
+  padding:22px 16px;
+  background:
+    linear-gradient(180deg,rgba(255,255,255,.055),transparent 28%),
+    linear-gradient(180deg,#122B42 0%,#0D2033 100%);
+  border-right:1px solid #45627A;
+  box-shadow:5px 0 18px rgba(14,35,54,.12);
+}
+aside h3 {
+  color:#91AEC4;
+  font-size:10px;
+  letter-spacing:.18em;
+  padding:5px 10px 12px;
+  margin:0 0 8px;
+}
+nav { gap:11px; }
+nav button {
+  position:relative;
+  display:flex;
+  align-items:center;
+  min-height:54px;
+  padding:13px 14px;
+  border:1px solid #456781;
+  border-top-color:#7897AF;
+  border-left-color:#66859E;
+  border-radius:9px;
+  color:#D4E3EF;
+  font-size:14px;
+  font-weight:700;
+  letter-spacing:.015em;
+  text-align:left;
+  background:
+    linear-gradient(180deg,rgba(255,255,255,.16) 0%,rgba(255,255,255,.035) 38%,rgba(0,0,0,.10) 100%),
+    linear-gradient(105deg,#294B67 0%,#1B3A54 54%,#17324A 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,.24),
+    inset 0 -2px 0 rgba(0,0,0,.22),
+    0 4px 7px rgba(0,0,0,.24);
+  transition:transform .16s ease,box-shadow .16s ease,filter .16s ease;
+}
+nav button:hover {
+  color:#FFFFFF;
+  filter:brightness(1.18);
+  transform:translateY(-2px);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.3),0 7px 12px rgba(0,0,0,.28);
+}
+nav button.active {
+  color:#FFFFFF;
+  border-color:#9BC7E5;
+  border-top-color:#D4ECFA;
+  background:
+    linear-gradient(180deg,rgba(255,255,255,.25),rgba(255,255,255,.04) 42%,rgba(0,0,0,.13)),
+    linear-gradient(105deg,#4A789A 0%,#2C5C7E 55%,#234A68 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,.45),
+    inset 0 -2px 0 rgba(5,22,37,.32),
+    0 0 0 1px rgba(144,201,235,.22),
+    0 0 18px rgba(79,163,216,.28),
+    0 5px 10px rgba(0,0,0,.28);
+  transform:translateY(-1px);
+}
+nav button.active::after {
+  content:"";
+  position:absolute;
+  right:11px;top:50%;
+  width:7px;height:7px;
+  border-radius:50%;
+  background:#BCEBFF;
+  box-shadow:0 0 8px #72CFFF,0 0 15px rgba(114,207,255,.8);
+  transform:translateY(-50%);
+}
+main { padding:30px clamp(18px,3vw,38px); }
+h1 {
+  color:#173B59;
+  font-size:27px;
+  letter-spacing:-.035em;
+  text-shadow:0 1px 0 #FFFFFF;
+}
+h2,h3 { color:#244D6C; }
+.description { color:#687F93; }
+.panel,.stat-card {
+  background:linear-gradient(180deg,#FFFFFF 0%,#F9FBFD 100%);
+  border:1px solid #D5E0E9;
+  border-top-color:#B9CAD8;
+  border-radius:12px;
+  box-shadow:0 5px 15px rgba(30,61,86,.07),inset 0 1px 0 #FFFFFF;
+}
+.stat-card { border-left:3px solid #5C88A8; }
+button.primary {
+  border:1px solid #5D88A7;
+  border-top-color:#A4C3D9;
+  border-radius:8px;
+  background:
+    linear-gradient(180deg,rgba(255,255,255,.18),transparent 55%),
+    linear-gradient(110deg,#315F82,#1D4667 58%,#173B59);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.28),0 3px 7px rgba(17,48,72,.22);
+  font-weight:700;
+  transition:transform .15s ease,filter .15s ease,box-shadow .15s ease;
+}
+button.primary:hover:not(:disabled) {
+  filter:brightness(1.12);
+  transform:translateY(-1px);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.35),0 5px 10px rgba(17,48,72,.25);
+}
+input,select,textarea {
+  background:#FCFDFE;
+  border:1px solid #C8D6E2;
+  border-radius:8px;
+  color:#20384C;
+}
+input:focus,select:focus,textarea:focus {
+  outline:2px solid rgba(62,133,179,.22);
+  border-color:#548DB4;
+  box-shadow:0 0 0 3px rgba(62,133,179,.10);
+}
+.upload-area {
+  background:linear-gradient(180deg,#F8FBFD,#EDF4F8);
+  border-color:#8DAEC5;
+  box-shadow:inset 0 1px 0 #FFFFFF;
+}
+.upload-area.dragover {
+  background:#E2F2FB;
+  border-color:#347DAA;
+  box-shadow:0 0 0 3px rgba(52,125,170,.12);
+}
+.comparison-card,.cross-key,.cross-section,.finding {
+  border-color:#D3DFE8;
+  box-shadow:0 3px 10px rgba(29,62,88,.045);
+}
+.cross-risk {
+  background:linear-gradient(145deg,#E8F1F7,#F8FBFD);
+  border-color:#B9CDDC;
+}
+.result-box {
+  background:linear-gradient(180deg,#F4F8FB,#EAF2F8);
+  border-color:#C4D6E3;
+}
+.notice {
+  background:linear-gradient(100deg,#FFF8E9,#FFFDF7);
+  border-color:#E8D7AF;
+}
+.file-delete {
+  border-radius:7px;
+}
+ .tag { font-weight:700; }
+ .review-item { border:1px solid #C9D9E6; border-left:4px solid #4D83A7; border-radius:10px; padding:15px; margin:12px 0; background:linear-gradient(180deg,#FFFFFF,#F5F9FC); }
+ .review-item h4 { margin:0 0 8px; color:#173B59; }
+ .review-evidence { white-space:pre-wrap; line-height:1.65; color:#40576B; font-size:13px; }
+ .image-evidence-card { border:1px solid #D3DFE8; border-radius:10px; padding:13px; margin:12px 0; background:#F8FBFD; }
+ .image-evidence-stage { position:relative; display:inline-block; max-width:100%; line-height:0; }
+ .image-evidence-stage img { display:block; max-width:100%; max-height:520px; width:auto; height:auto; border-radius:7px; }
+ .image-region { position:absolute; border:3px solid #E34D59; background:rgba(227,77,89,.12); box-shadow:0 0 0 1px rgba(255,255,255,.8),0 0 12px rgba(160,25,35,.35); pointer-events:none; }
+ .image-region-label { position:absolute; left:0; top:0; transform:translateY(-100%); background:#A92E3B; color:#fff; padding:4px 7px; border-radius:5px 5px 0 0; font-size:11px; line-height:1.3; white-space:nowrap; max-width:220px; overflow:hidden; text-overflow:ellipsis; }
+ .image-region-note { color:#8A5A16; background:#FFF7E7; border:1px solid #EBD9A9; border-radius:7px; padding:9px; font-size:12px; line-height:1.5; }
+ .review-action-grid { display:grid; grid-template-columns:minmax(150px, .7fr) 1.3fr; gap:10px; margin-top:12px; }
+ @media(max-width:620px){.review-action-grid{grid-template-columns:1fr;}}
+@media(max-width:620px) {
+  header { height:auto; min-height:70px; padding:12px 16px; gap:10px; }
+  header span { max-width:42%; text-align:right; line-height:1.4; }
+  .layout { min-height:calc(100vh - 70px); }
+  aside { width:100%; padding:13px 12px 16px; }
+  nav { grid-template-columns:1fr 1fr; gap:9px; }
+  nav button { min-height:48px; padding:10px; font-size:12px; }
+  main { padding:18px 14px; }
+}
+
+
+#loginGate { position:fixed; inset:0; z-index:99999; display:flex; align-items:center; justify-content:center; padding:20px; background:linear-gradient(145deg,#071629,#102C4D 58%,#17466D); }
+#loginGate[hidden] { display:none; }
+.login-card { width:min(430px,100%); padding:34px; border:1px solid rgba(123,174,220,.35); border-radius:16px; background:linear-gradient(160deg,#142D49,#0B1D32); color:#EAF3FF; box-shadow:0 24px 70px rgba(0,0,0,.38),inset 0 1px rgba(255,255,255,.12); }
+.login-kicker { color:#8BBCEB; font-size:11px; letter-spacing:2px; font-weight:bold; }
+.login-card h1 { color:#F0F6FF; font-size:25px; margin:12px 0 6px; }
+.login-card p { color:#AFC4DB; font-size:13px; line-height:1.6; }
+.login-card label { display:block; margin:22px 0 8px; color:#D8E7F8; font-size:13px; }
+.login-card input { width:100%; padding:14px; border:1px solid #45627F; border-radius:8px; background:#091A2C; color:#fff; font-size:16px; }
+.login-card button { width:100%; margin-top:14px; padding:14px; border:0; border-radius:8px; background:linear-gradient(135deg,#2D75B8,#174B7A); color:#fff; font-weight:bold; cursor:pointer; }
+#loginMessage { min-height:20px; margin-top:12px; color:#F6C7C7; }
+@media(max-width:620px){.login-card{padding:25px;}}
+
+</style>
+</head>
+
+<body>
+
+<div id="loginGate">
+ <form class="login-card" onsubmit="event.preventDefault();login();">
+  <div class="login-kicker">PUBLIC CONTENT X-RAY / SECURE ACCESS</div>
+  <h1>공공콘텐츠_XRAY</h1>
+  <p>승인된 사용자만 이용할 수 있는 콘텐츠 위험 검토 시스템입니다.</p>
+  <label for="sharedPassword">접속 비밀번호</label>
+  <input id="sharedPassword" type="password" autocomplete="current-password" placeholder="공유 비밀번호 입력" required>
+  <button id="loginSubmit" type="submit">로그인</button>
+  <div id="loginMessage" role="status" aria-live="polite"></div>
+ </form>
+</div>
+
+<header>
+ <strong>PUBLIC CONTENT X-RAY</strong>
+ <span>METAL BLUE INSPECTION SYSTEM · 공공콘텐츠 위험 탐색 및 검토</span>
+ <button id="logoutButton" class="primary" type="button" onclick="logout()" style="display:none;">로그아웃</button>
+</header>
+
+<div class="layout">
+<aside>
+ <h3>INSPECTION CONTROL</h3>
+ <nav>
+  <button class="active" onclick="showPage('inspection',this)">◉ 콘텐츠 검사</button>
+  <button onclick="showPage('settings',this)">⚙ 시스템 설정</button>
+ </nav>
+</aside>
+<main id="content"></main>
+</div>
+
+<script>
+let uploadedFiles = [];
+let lastAnalysis = [];
+let lastInspectionMeta = {};
+let lastExaoneAnalysis = "";
+let lastExaoneInput = "";
+let lastGeminiAnalysis = "";
+let lastCrossAnalysis = "";
+let lastTesseractOCR = "";
+let lastGeminiOCR = "";
+let lastConfirmedOCR = "";
+let lastGeminiOCRModel = "";
+let lastImageAnalysisResults = [];
+let lastReviewItems = [];
+
+
+/* 공유 비밀번호 로그인 */
+async function login() {
+ const passwordInput=document.getElementById("sharedPassword");
+ const message=document.getElementById("loginMessage");
+ const submit=document.getElementById("loginSubmit");
+ const password=passwordInput?.value || "";
+ if(!password) return;
+ submit.disabled=true;
+ submit.textContent="확인 중...";
+ message.textContent="";
+ try {
+  const response=await fetch("/api/auth/login",{
+   method:"POST",
+   headers:{"Content-Type":"application/json"},
+   credentials:"same-origin",
+   body:JSON.stringify({password})
+  });
+  const data=await response.json().catch(()=>({}));
+  if(!response.ok) throw new Error(data.detail || "로그인에 실패했습니다.");
+  passwordInput.value="";
+  document.getElementById("loginGate").hidden=true;
+  document.getElementById("logoutButton").style.display="inline-block";
+  showInspection();
+ } catch(error) {
+  message.textContent=error.message;
+ } finally {
+  submit.disabled=false;
+  submit.textContent="로그인";
+ }
+}
+
+async function logout() {
+ try {
+  await fetch("/api/auth/logout",{method:"POST",credentials:"same-origin"});
+ } finally {
+  document.getElementById("loginGate").hidden=false;
+  document.getElementById("logoutButton").style.display="none";
+  document.getElementById("content").innerHTML="";
+  document.getElementById("sharedPassword").value="";
+  document.getElementById("loginMessage").textContent="로그아웃되었습니다.";
+ }
+}
+
+async function initializeAuthentication() {
+ const gate=document.getElementById("loginGate");
+ try {
+  const response=await fetch("/api/auth/status",{credentials:"same-origin"});
+  const data=await response.json();
+  if(response.ok && data.authenticated) {
+   gate.hidden=true;
+   document.getElementById("logoutButton").style.display="inline-block";
+   showInspection();
+   return;
+  }
+ } catch(error) {
+  document.getElementById("loginMessage").textContent="서버 연결을 확인할 수 없습니다. 잠시 후 다시 시도하세요.";
+ }
+ gate.hidden=false;
+}
+
+/* 화면 전환 */
+function showPage(page,button) {
+ document.querySelectorAll("nav button").forEach(b=>b.classList.remove("active"));
+ if(button) button.classList.add("active");
+
+ if(page==="inspection") showInspection();
+ else if(page==="settings") showSettings();
+}
+
+/* 검사 관리번호 생성 */
+function createCaseNumber() {
+ const now=new Date();
+ const pad=value=>String(value).padStart(2,"0");
+ const date=now.getFullYear()+pad(now.getMonth()+1)+pad(now.getDate());
+ const time=pad(now.getHours())+pad(now.getMinutes())+pad(now.getSeconds());
+ const suffix=Math.random().toString(36).slice(2,6).toUpperCase();
+ return "XRAY-"+date+"-"+time+"-"+suffix;
+}
+
+/* 배포 환경 시스템 설정 */
+function showSettings() {
+ document.getElementById("content").innerHTML=`
+  <h1>시스템 설정</h1>
+  <p class="description">공공콘텐츠_XRAY의 배포 환경과 보안 상태를 확인합니다.</p>
+  <section class="panel">
+   <h3>AI 분석 서버 연결</h3>
+   <p>백엔드 주소: <strong>현재 접속한 보안 도메인</strong></p>
+   <p class="description">Gemini 및 EXAONE API 키는 서버 환경변수로 관리합니다. 브라우저에는 API 키를 전달하지 않습니다.</p>
+   <button class="primary" type="button" onclick="checkBackendStatus()">백엔드 연결 확인</button>
+   <p id="backendStatus" class="description" style="margin-top:12px;">아직 연결을 확인하지 않았습니다.</p>
+  </section>
+  <section class="panel">
+   <h3>검사 데이터 보관 정책</h3>
+   <p>검사 이력은 서버 또는 브라우저에 자동 저장하지 않습니다.</p>
+   <p class="description">현재 화면을 닫거나 새로고침하면 화면에 표시된 분석 결과는 사라집니다. 필요한 경우 현재 결과 CSV를 내려받아 별도로 관리하세요.</p>
+  </section>
+  <section class="panel">
+   <h3>보안 및 운영 안내</h3>
+   <p>· 접속 및 모든 분석 API는 공유 비밀번호 로그인 후 이용할 수 있습니다.</p>
+   <p>· 로그인 세션은 8시간 후 만료됩니다.</p>
+   <p>· Gemini·EXAONE 분석 결과는 검토 보조 정보이며, 최종 판정은 담당자가 수행합니다.</p>
+   <p>· 민감한 내부 자료는 외부 AI API로 전송하지 말고, 공개 자료 또는 비식별 테스트 자료로 먼저 점검하세요.</p>
+  </section>`;
+}
+
+async function checkBackendStatus() {
+ const status=document.getElementById("backendStatus");
+ if(!status) return;
+ status.textContent="백엔드 서버에 연결하고 있습니다...";
+ try {
+  const response=await fetch("/",{method:"GET",credentials:"same-origin"});
+  if(!response.ok) throw new Error("HTTP "+response.status);
+  status.textContent="연결 성공: 인증된 백엔드 서버가 응답했습니다.";
+ } catch(error) {
+  status.textContent="연결 실패: 서버 상태를 확인하세요. ("+error.message+")";
+ }
+}
+
+/* 콘텐츠 검사 화면 */
+function showInspection() {
+ document.getElementById("content").innerHTML=`
+ <h1>콘텐츠 검사</h1>
+ <p class="description">이미지 등록부터 OCR, AI 분석, 담당자 최종 판정까지 한 화면에서 진행합니다.</p>
+ <div class="notice">자동 분류 및 AI 분석 결과는 검토 보조 정보입니다. 법률적 판단이나 위험 확정 결과가 아니며, 최종 판단은 담당자가 수행합니다.</div>
+
+ <section class="panel">
+  <h3>1. 검사 기본 정보</h3>
+  <div class="field"><label>콘텐츠 유형</label>
+   <select id="contentType"><option>포스터</option><option>현수막</option><option>팸플릿</option><option>안내자료</option><option>카드뉴스</option></select>
+  </div>
+  <div class="field"><label>담당 부서</label>
+   <select id="department"><option value="">담당 부서 선택</option><option>홍보담당관</option><option>정책기획관</option><option>운영지원과</option><option>기타 부서</option></select>
+  </div>
+  <div class="field"><label>제작 목적</label><input id="purpose" placeholder="예: 국민 대상 안전수칙 홍보"></div>
+  <div class="field"><label>검토 담당자</label><input id="reviewerName" placeholder="예: 홍길동"></div>
+ </section>
+
+ <section class="panel">
+  <h3>2. 파일 업로드</h3>
+  <div class="upload-area" id="uploadArea">
+   <p style="font-size:30px">📁</p>
+   <strong>이미지 파일을 여기에 놓으세요</strong>
+   <p>JPG, PNG, WEBP, PDF / 파일당 최대 20MB</p>
+   <button class="primary" type="button" onclick="document.getElementById('fileInput').click()">파일 선택</button>
+   <input type="file" id="fileInput" accept=".jpg,.jpeg,.png,.webp,.pdf" multiple hidden>
+  </div>
+  <p id="fileCount" class="description">0개 파일</p>
+  <div id="fileList"></div>
+ </section>
+
+ <section class="panel">
+  <h3>3. OCR 문자 추출</h3>
+  <p class="description">Tesseract는 브라우저에서, Gemini는 서버 API에서 각각 문자를 추출합니다. 두 결과를 비교한 뒤 담당자가 확인한 문구를 분석에 사용하세요.</p>
+  <button class="primary" id="ocrButton" onclick="runOCR()">① Tesseract OCR 실행</button>
+  <button class="primary" id="geminiOcrButton" onclick="runGeminiOCR()" style="margin-left:7px;">② Gemini OCR 실행 및 비교</button>
+  <p id="ocrStatus" class="description">OCR 실행 대기 중</p>
+  <div class="ocr-progress"><div class="ocr-progress-bar" id="ocrProgress"></div></div>
+  <div class="comparison-grid" style="margin-top:12px;">
+   <div class="comparison-card"><h4>Tesseract OCR 결과</h4><pre id="tesseractOcrView">아직 실행하지 않았습니다.</pre></div>
+   <div class="comparison-card"><h4>Gemini OCR 결과</h4><pre id="geminiOcrView">아직 실행하지 않았습니다.</pre></div>
+  </div>
+  <div style="margin-top:12px;">
+   <button class="primary" type="button" onclick="applyOCRResult('tesseract')">Tesseract 결과 적용</button>
+   <button class="primary" type="button" onclick="applyOCRResult('gemini')" style="margin-left:7px;">Gemini 결과 적용</button>
+  </div>
+  <div class="field"><label>담당자 확인 문구 (직접 수정 가능 · AI 분석에 전달)</label>
+   <textarea id="ocrText" class="ocr-output" placeholder="두 OCR 결과를 비교한 뒤 정확한 문구를 입력하세요."></textarea>
+  </div>
+  <p id="ocrCompareStatus" class="description">두 결과를 확인한 뒤 담당자가 최종 문구를 확정하세요.</p>
+ </section>
+
+ <section class="panel">
+  <h3>4. Gemini 이미지 분석 및 EXAONE 통합 검토</h3>
+  <p class="description">업로드한 이미지의 시각 요소를 Gemini가 분석하고, OCR 문구와 이미지 분석 결과를 EXAONE이 종합 검토합니다.</p>
+  <button class="primary" id="integratedAnalyzeButton" onclick="analyzeIntegratedContent()">이미지 분석 및 AI 통합 분석 실행</button>
+  <p id="integratedStatus" class="description">통합 분석 대기 중</p>
+  <div id="geminiResult" class="result-box"></div>
+  <div id="integratedResult" class="result-box"></div>
+  <div id="crossResult" class="result-box"></div>
+ </section>
+
+ <section class="panel" id="staffReviewPanel">
+  <h3>5. 담당자 검토 및 조치</h3>
+  <p class="description">Gemini·EXAONE 교차분석에서 확인이 필요한 사항을 정리합니다. 같은 쟁점은 하나로 묶어 표시합니다. 각 항목의 실제 근거를 원본 자료에서 확인한 뒤 담당자가 조치 결과를 기록하세요.</p>
+  <div class="notice">AI가 지적한 위치나 의미가 불명확하면 임의로 판단하지 말고 원본 이미지에서 직접 확인하세요. 좌표가 없는 위험 요소는 ‘위치 확인 필요’로 표시합니다.</div>
+  <div id="visualEvidenceList"></div>
+  <div id="reviewerChecklist">
+   <p class="empty">AI 분석을 완료하면 담당자가 검토할 항목이 여기에 자동으로 정리됩니다.</p>
+  </div>
+  <div class="field"><label>담당자 종합 검토 의견</label><textarea id="reviewerOverallNote" rows="3" placeholder="검토 결과, 수정 요청사항, 추가 확인 내용 등을 기록하세요."></textarea></div>
+ </section>
+
+ <section class="panel">
+  <h3>6. 세부 검사 기준</h3>
+  <div class="criteria-grid">
+   <label class="criteria-item"><input type="checkbox" name="criteria" value="정치적 중립성" checked> 정치적 중립성</label>
+   <label class="criteria-item"><input type="checkbox" name="criteria" value="차별·혐오 표현" checked> 차별·혐오 표현</label>
+   <label class="criteria-item"><input type="checkbox" name="criteria" value="사회적 갈등" checked> 사회적 갈등</label>
+   <label class="criteria-item"><input type="checkbox" name="criteria" value="인권·인격권" checked> 인권·인격권</label>
+   <label class="criteria-item"><input type="checkbox" name="criteria" value="저작권" checked> 저작권·지식재산권</label>
+   <label class="criteria-item"><input type="checkbox" name="criteria" value="허위·오해 정보" checked> 허위·오해 정보</label>
+   <label class="criteria-item"><input type="checkbox" name="criteria" value="공공기관 표현" checked> 공공기관 표현 적절성</label>
+  </div>
+  <div class="field"><label>추가 검토 요청사항</label><textarea id="extraNote" placeholder="참고할 내용을 입력하세요."></textarea></div>
+  <button class="primary" onclick="prepareInspection()">검사 요청 구성하기</button>
+  <div id="requestResult" class="result-box"></div>
+ </section>`;
+ setupUpload();
+ renderFiles();
+ renderReviewerChecklist();
+}
+
+/* 업로드 기능 */
+function setupUpload() {
+ const input=document.getElementById("fileInput");
+ input.addEventListener("change",e=>{addFiles(e.target.files);input.value="";});
+ const area=document.getElementById("uploadArea");
+ area.addEventListener("dragover",e=>{e.preventDefault();area.classList.add("dragover");});
+ area.addEventListener("dragleave",()=>area.classList.remove("dragover"));
+ area.addEventListener("drop",e=>{e.preventDefault();area.classList.remove("dragover");addFiles(e.dataTransfer.files);});
+}
+
+function addFiles(files) {
+ const allowed=["jpg","jpeg","png","webp"];
+ Array.from(files).forEach(file=>{
+  const ext=file.name.split(".").pop().toLowerCase();
+  if(!allowed.includes(ext)){alert("현재 OCR은 이미지 파일만 지원합니다: "+file.name);return;}
+  if(file.size>20*1024*1024){alert("20MB 초과 파일: "+file.name);return;}
+  uploadedFiles.push({file,id:Date.now()+Math.random(),url:URL.createObjectURL(file)});
+ });
+ renderFiles();
+}
+
+function renderFiles() {
+ const list=document.getElementById("fileList");
+ if(!list)return;
+ document.getElementById("fileCount").textContent=uploadedFiles.length+"개 파일";
+ list.innerHTML="";
+ if(!uploadedFiles.length){list.innerHTML='<p class="empty">업로드된 파일이 없습니다.</p>';return;}
+ uploadedFiles.forEach(item=>{
+  const row=document.createElement("div");row.className="file-item";
+  const img=document.createElement("img");img.src=item.url;img.className="file-preview";
+  const info=document.createElement("div");info.className="file-info";
+  const name=document.createElement("strong");name.textContent=item.file.name;
+  const size=document.createElement("span");size.textContent=(item.file.size/1024).toFixed(1)+" KB";
+  info.append(name,size);
+  const del=document.createElement("button");del.className="file-delete";del.textContent="삭제";
+  del.onclick=()=>removeFile(item.id);
+  row.append(img,info,del);list.appendChild(row);
+ });
+}
+
+function removeFile(id) {
+ const item=uploadedFiles.find(f=>f.id===id);
+ if(item&&item.url)URL.revokeObjectURL(item.url);
+ uploadedFiles=uploadedFiles.filter(f=>f.id!==id);
+ renderFiles();
+}
+
+/* 이미지 전처리: 작은 광고 문구를 위해 확대·명암 보정 */
+async function createOcrVariants(file) {
+ const bitmap=await createImageBitmap(file);
+ const scale=2.5;
+ const width=Math.max(1,Math.round(bitmap.width*scale));
+ const height=Math.max(1,Math.round(bitmap.height*scale));
+
+ // 1) 색상 정보를 보존한 확대 원본
+ const originalCanvas=document.createElement("canvas");
+ originalCanvas.width=width; originalCanvas.height=height;
+ const originalCtx=originalCanvas.getContext("2d");
+ originalCtx.imageSmoothingEnabled=true;
+ originalCtx.imageSmoothingQuality="high";
+ originalCtx.drawImage(bitmap,0,0,width,height);
+
+ // 2) 회색조·대비 보정 이미지
+ const enhancedCanvas=document.createElement("canvas");
+ enhancedCanvas.width=width; enhancedCanvas.height=height;
+ const enhancedCtx=enhancedCanvas.getContext("2d",{willReadFrequently:true});
+ enhancedCtx.drawImage(originalCanvas,0,0);
+ bitmap.close?.();
+
+ const imageData=enhancedCtx.getImageData(0,0,width,height);
+ const pixels=imageData.data;
+ let total=0, count=0;
+ for(let i=0;i<pixels.length;i+=4) {
+  total+=0.299*pixels[i]+0.587*pixels[i+1]+0.114*pixels[i+2];
+  count++;
+ }
+ const mean=total/Math.max(1,count);
+ for(let i=0;i<pixels.length;i+=4) {
+  const gray=0.299*pixels[i]+0.587*pixels[i+1]+0.114*pixels[i+2];
+  const adjusted=Math.max(0,Math.min(255,(gray-mean)*1.45+mean+8));
+  pixels[i]=pixels[i+1]=pixels[i+2]=adjusted;
+ }
+ enhancedCtx.putImageData(imageData,0,0);
+
+ // 3) 흑백 임계값 이미지: 배경과 글자 경계가 뚜렷한 경우를 위한 보조 후보
+ const thresholdCanvas=document.createElement("canvas");
+ thresholdCanvas.width=width; thresholdCanvas.height=height;
+ const thresholdCtx=thresholdCanvas.getContext("2d",{willReadFrequently:true});
+ thresholdCtx.drawImage(enhancedCanvas,0,0);
+ const thresholdData=thresholdCtx.getImageData(0,0,width,height);
+ for(let i=0;i<thresholdData.data.length;i+=4) {
+  const binary=thresholdData.data[i]>145 ? 255 : 0;
+  thresholdData.data[i]=thresholdData.data[i+1]=thresholdData.data[i+2]=binary;
+ }
+ thresholdCtx.putImageData(thresholdData,0,0);
+
+ return [
+  {name:"원본 확대",image:originalCanvas,mode:"11"},
+  {name:"명암 보정",image:enhancedCanvas,mode:"11"},
+  {name:"흑백 대비 강화",image:thresholdCanvas,mode:"6"}
+ ];
+}
+
+/* Tesseract OCR: 원본·전처리 다중 인식 후 가장 나은 결과 선택 */
+async function runOCR() {
+ if(!uploadedFiles.length){alert("먼저 이미지 파일을 업로드하세요.");return;}
+ if(typeof Tesseract==="undefined"){alert("OCR 라이브러리를 불러오지 못했습니다. 인터넷 연결을 확인하세요.");return;}
+
+ const button=document.getElementById("ocrButton");
+ const status=document.getElementById("ocrStatus");
+ const progress=document.getElementById("ocrProgress");
+ const output=document.getElementById("ocrText");
+ button.disabled=true;
+ progress.style.width="0%";
+ let combined="";
+ let displayCombined="";
+ const allConfidence=[];
+
+ try {
+  const worker=await Tesseract.createWorker("kor+eng",1,{
+   logger:m=>{
+    if(m.status==="recognizing text") {
+     const pct=Math.round((m.progress||0)*100);
+     status.textContent="문자 인식 엔진 처리 중: "+pct+"%";
+    }
+   }
+  });
+
+  try {
+   for(let i=0;i<uploadedFiles.length;i++) {
+    const item=uploadedFiles[i];
+    status.textContent=`이미지 전처리 중 (${i+1}/${uploadedFiles.length}): ${item.file.name}`;
+    const variants=await createOcrVariants(item.file);
+    const candidates=[];
+
+    for(let j=0;j<variants.length;j++) {
+     const variant=variants[j];
+     status.textContent=`Tesseract 다중 인식 중 (${i+1}/${uploadedFiles.length}, ${j+1}/${variants.length}): ${variant.name}`;
+     await worker.setParameters({tessedit_pageseg_mode:variant.mode});
+     const result=await worker.recognize(variant.image);
+     const text=(result.data.text||"").trim();
+     const confidence=Number(result.data.confidence)||0;
+     const usefulChars=(text.match(/[가-힣A-Za-z0-9]/g)||[]).length;
+     // 신뢰도를 우선하되, 글자를 거의 읽지 못한 결과가 선택되지 않도록 완만한 보정
+     const score=confidence+(Math.min(usefulChars,80)*0.12);
+     candidates.push({text,confidence,score,name:variant.name});
+    }
+
+    candidates.sort((a,b)=>b.score-a.score);
+    const best=candidates.find(item=>item.text) || candidates[0];
+    const candidateText=candidates
+     .filter(item=>item.text)
+     .map(item=>`[${item.name} · 신뢰도 ${item.confidence.toFixed(1)}%]\n${item.text}`)
+     .join("\n\n");
+    const separator=combined?"\n\n--------------------\n\n":"";
+    combined+=separator+`파일명: ${item.file.name}\n${best.text || "문자를 추출하지 못했습니다."}`;
+    displayCombined+=(displayCombined?"\n\n--------------------\n\n":"")+
+     `파일명: ${item.file.name}\n선택 방식: ${best.name} · 신뢰도 ${best.confidence.toFixed(1)}%\n\n${best.text || "문자를 추출하지 못했습니다."}`;
+    allConfidence.push(best.confidence);
+    output.value=combined;
+    progress.style.width=Math.round(((i+1)/uploadedFiles.length)*100)+"%";
+   }
+  } finally {
+   await worker.terminate();
+  }
+
+  lastTesseractOCR=combined.trim();
+  const tessView=document.getElementById("tesseractOcrView");
+  if(tessView)tessView.textContent=displayCombined || "문자를 추출하지 못했습니다.";
+  if(!document.getElementById("ocrText").value.trim()) document.getElementById("ocrText").value=lastTesseractOCR;
+  const average=allConfidence.length ? allConfidence.reduce((a,b)=>a+b,0)/allConfidence.length : 0;
+  status.textContent=`Tesseract 다중 OCR 완료 · 평균 신뢰도 ${average.toFixed(1)}% · 3가지 전처리 방식 비교`;
+ } catch(error) {
+  console.error("Tesseract OCR 오류:",error);
+  status.textContent="OCR 오류가 발생했습니다.";
+  alert("OCR 처리에 실패했습니다.\n"+error.message);
+ } finally {
+  button.disabled=false;
+ }
+}
+
+/* चयनित OCR 결과를 담당자 확인 문구에 복사 */
+function applyOCRResult(source) {
+ const value=source==="gemini" ? lastGeminiOCR : lastTesseractOCR;
+ if(!value.trim()) { alert((source==="gemini" ? "Gemini" : "Tesseract")+" OCR 결과가 없습니다. 먼저 해당 OCR을 실행하세요."); return; }
+ const field=document.getElementById("ocrText");
+ if(field) { field.value=value; lastConfirmedOCR=value; }
+ const compare=document.getElementById("ocrCompareStatus");
+ if(compare) compare.textContent=(source==="gemini" ? "Gemini" : "Tesseract")+" 결과를 담당자 확인 문구에 적용했습니다. 원본 이미지와 대조한 뒤 필요하면 직접 수정하세요.";
+}
+
+/* Gemini OCR 실행 및 Tesseract 결과 비교 */
+async function runGeminiOCR() {
+ if(!uploadedFiles.length){alert("먼저 이미지 파일을 업로드하세요.");return;}
+ const button=document.getElementById("geminiOcrButton");
+ const status=document.getElementById("ocrStatus");
+ const view=document.getElementById("geminiOcrView");
+ const compare=document.getElementById("ocrCompareStatus");
+ button.disabled=true;
+ view.textContent="Gemini OCR 처리 중입니다. 이미지 크기와 서버 상태에 따라 시간이 걸릴 수 있습니다.";
+ try {
+  const outputs=[]; const models=[];
+  for(let i=0;i<uploadedFiles.length;i++){
+   const item=uploadedFiles[i];
+   if(item.file.size>10*1024*1024) throw new Error(item.file.name+" 파일이 10MB를 초과합니다. Gemini OCR은 파일당 10MB 이하만 지원합니다.");
+   status.textContent=`Gemini OCR 실행 중 (${i+1}/${uploadedFiles.length}): ${item.file.name}`;
+   const formData=new FormData(); formData.append("file",item.file,item.file.name);
+   const response=await fetch("/api/extract-ocr",{method:"POST",body:formData,credentials:"same-origin"});
+   const data=await response.json();
+   if(!response.ok) throw new Error(data.detail || "Gemini OCR 실패 (HTTP "+response.status+")");
+   outputs.push("파일명: "+item.file.name+"\n"+(data.ocr_text || ""));
+   if(data.model)models.push(data.model);
+  }
+  lastGeminiOCR=outputs.join("\n\n--------------------\n\n");
+  lastGeminiOCRModel=[...new Set(models)].join(", ");
+  view.textContent=lastGeminiOCR || "Gemini가 문자를 추출하지 못했습니다.";
+  const t=lastTesseractOCR.trim();
+  const g=lastGeminiOCR.trim();
+  compare.textContent=t ? (t===g ? "두 OCR 결과가 완전히 일치합니다. 그래도 원본 이미지와 대조해 주세요." : "두 OCR 결과가 서로 다릅니다. 원본 이미지와 대조해 담당자 확인 문구를 확정하세요.") : "Tesseract 결과가 없습니다. Tesseract도 실행하면 두 결과를 비교할 수 있습니다.";
+  const confirmed=document.getElementById("ocrText");
+  if(!confirmed.value.trim()) confirmed.value=lastGeminiOCR;
+  lastConfirmedOCR=confirmed.value.trim();
+  status.textContent="Gemini OCR 완료 (모델: "+(lastGeminiOCRModel || "정보 없음")+")";
+ } catch(error) {
+  console.error("Gemini OCR 오류:",error);
+  view.textContent="Gemini OCR에 실패했습니다.\n"+error.message;
+  status.textContent="Gemini OCR 실패";
+  alert("Gemini OCR에 실패했습니다.\n"+error.message);
+ } finally { button.disabled=false; }
+}
+
+/* 문장 분석용 규칙 */
+const sentenceRules=[
+ {
+  category:"차별·혐오 가능성",
+  terms:["열등한","기생충","쓰레기","무능한"],
+  reason:"사람이나 집단을 비하하는 표현인지, 비판 대상이 무엇인지 확인해야 합니다."
+ },
+ {
+  category:"집단 일반화 가능성",
+  terms:["특정 세대","특정 집단","모든 사람은","전부","항상"],
+  reason:"일부 사례를 집단 전체의 특성으로 일반화하는 문맥인지 확인해야 합니다."
+ },
+ {
+  category:"배제·적대 표현 가능성",
+  terms:["배제해야","추방해야","몰아내야","없애야"],
+  reason:"특정 사람이나 집단에 대한 배제 또는 적대적 주장을 담고 있는지 확인해야 합니다."
+ },
+ {
+  category:"정치·사회적 표현 검토",
+  terms:["선동","정치적 편향","정당","정치인"],
+  reason:"정치적 의견이나 비판인지, 특정 대상을 부당하게 공격하거나 편향적으로 표현하는지 맥락을 확인해야 합니다."
+ },
+ {
+  category:"정보 신뢰성 검토",
+  terms:["가짜 뉴스","허위 정보","조작된","거짓 정보"],
+  reason:"해당 정보가 실제로 허위인지 확인할 수 있는 출처와 근거가 필요합니다."
+ }
+];
+
+/* 문장 분리 */
+function splitSentences(text) {
+ return text
+  .replace(/\r/g,"\n")
+  .split(/(?<=[.!?。！？])\s*|\n+/)
+  .map(s=>s.trim())
+  .filter(s=>s.length>0);
+}
+
+/* 부정 또는 반대 문맥의 간단한 확인 */
+function hasNegation(sentence,term) {
+ const index=sentence.indexOf(term);
+ if(index===-1)return false;
+
+ const nearby=sentence.slice(
+  Math.max(0,index-25),
+  Math.min(sentence.length,index+term.length+25)
+ );
+
+ const patterns=[
+  /해서는\s*안/,
+  /하면\s*안/,
+  /하지\s*않/,
+  /해서\s*안/,
+  /해서는\s*안\s*된다/,
+  /반대/,
+  /금지/,
+  /말아야/,
+  /아니다/,
+  /않는다/,
+  /않습니다/,
+  /없어야/
+ ];
+
+ return patterns.some(pattern=>pattern.test(nearby));
+}
+
+/* 문장별 분석 */
+function analyzeSentences() {
+ const text=document.getElementById("ocrText").value.trim();
+ const result=document.getElementById("sentenceResult");
+ result.style.display="block";
+
+ if(!text) {
+  result.innerHTML="<strong>분석할 문장이 없습니다.</strong><p>먼저 OCR을 실행하거나 문장을 직접 입력하세요.</p>";
+  return;
+ }
+
+ const sentences=splitSentences(text);
+ const analyzed=[];
+
+ sentences.forEach(sentence=>{
+  const matches=[];
+
+  sentenceRules.forEach(rule=>{
+   rule.terms.forEach(term=>{
+    if(sentence.includes(term)) {
+     matches.push({
+      category:rule.category,
+      term:term,
+      reason:rule.reason,
+      negated:hasNegation(sentence,term)
+     });
+    }
+   });
+  });
+
+  const uniqueMatches=[];
+  const seen=new Set();
+
+  matches.forEach(match=>{
+   const key=match.category+"|"+match.term;
+   if(!seen.has(key)){
+    seen.add(key);
+    uniqueMatches.push(match);
+   }
+  });
+
+  let status="특이 표현 미탐지";
+  let explanation="등록된 규칙에서 일치하는 표현을 찾지 못했습니다. 이것이 위험이 없다는 뜻은 아닙니다.";
+
+  if(uniqueMatches.length>0) {
+   const hasNegated=uniqueMatches.some(m=>m.negated);
+   status=hasNegated?"판단 보류":"사람의 검토 필요";
+   explanation=hasNegated
+    ?"부정·반대 표현이 함께 발견되었습니다. 해당 문장이 위험 표현을 비판하거나 반대하는 취지인지 확인해야 합니다."
+    :"검토 대상 표현이 발견되었습니다. 문장의 전체 맥락과 표현 대상, 인용 여부를 확인해야 합니다.";
+  }
+
+  analyzed.push({sentence,matches:uniqueMatches,status,explanation});
+ });
+
+ const reviewCount=analyzed.filter(x=>x.status==="사람의 검토 필요").length;
+ const holdCount=analyzed.filter(x=>x.status==="판단 보류").length;
+ const cleanCount=analyzed.filter(x=>x.status==="특이 표현 미탐지").length;
+
+ let html=`
+  <h3>문장 분석 결과</h3>
+  <p>전체 ${analyzed.length}개 문장을 확인했습니다.</p>
+  <div class="stats">
+   <div class="stat-card"><div class="stat-label">검토 필요</div><div class="stat-number">${reviewCount}</div></div>
+   <div class="stat-card"><div class="stat-label">판단 보류</div><div class="stat-number">${holdCount}</div></div>
+   <div class="stat-card"><div class="stat-label">미탐지</div><div class="stat-number">${cleanCount}</div></div>
+   <div class="stat-card"><div class="stat-label">전체 문장</div><div class="stat-number">${analyzed.length}</div></div>
+  </div>
+ `;
+
+ analyzed.forEach((item,index)=>{
+  const tagClass=item.status==="판단 보류"?"hold":item.status==="사람의 검토 필요"?"review":"hold";
+
+  const review=item.review || {status:"미검토",comment:""};
+  html+=`
+   <div class="finding">
+    <span class="tag ${tagClass}">${escapeHTML(item.status)}</span>
+    <p><strong>${index+1}번 문장</strong></p>
+    <p>${escapeHTML(item.sentence)}</p>
+    <small>${escapeHTML(item.explanation)}</small>
+    <hr>
+    <div class="field">
+     <label>담당자 검토 상태</label>
+     <select id="reviewStatus_${index}" onchange="updateSentenceReview(${index})">
+      <option ${review.status==="미검토"?"selected":""}>미검토</option>
+      <option ${review.status==="승인"?"selected":""}>승인</option>
+      <option ${review.status==="수정 필요"?"selected":""}>수정 필요</option>
+      <option ${review.status==="판단 보류"?"selected":""}>판단 보류</option>
+     </select>
+    </div>
+    <div class="field">
+     <label>담당자 검토 의견</label>
+     <textarea id="reviewComment_${index}" rows="2" placeholder="검토 근거 또는 수정 요청사항을 입력하세요." oninput="updateSentenceReview(${index})">${escapeHTML(review.comment || "")}</textarea>
+    </div>
+  `;
+
+  if(item.matches.length>0) {
+   html+="<hr><small><strong>발견된 유형 및 표현</strong></small>";
+   item.matches.forEach(match=>{
+    html+=`
+     <p>
+      · ${escapeHTML(match.category)} /
+      '${escapeHTML(match.term)}'
+      ${match.negated?"(부정·반대 문맥 확인)":""}
+     </p>
+     <small>${escapeHTML(match.reason)}</small>
+    `;
+   });
+  }
+
+  html+="</div>";
+ });
+
+ html+=`
+  <div class="notice">
+   이 결과는 사전 기반 규칙 분석입니다. 문맥을 완전히 이해하거나 사실관계를 검증하지 않습니다.
+   미탐지 문장도 별도 검토가 필요할 수 있습니다.
+  </div>
+ `;
+
+ html+=`<p><strong>검사 관리번호:</strong> ${escapeHTML(lastInspectionMeta.caseNumber || "")}</p>
+ <p>
+  <button class="primary" onclick="downloadReport()">분석 결과 CSV 저장하기</button>
+ </p>`;
+ result.innerHTML=html;
+
+ lastAnalysis=analyzed;
+ lastInspectionMeta={
+  contentType:document.getElementById("contentType")?.value || "",
+  department:document.getElementById("department")?.value || "",
+  purpose:document.getElementById("purpose")?.value || "",
+  reviewerName:document.getElementById("reviewerName")?.value.trim() || "미입력",
+  caseNumber:lastInspectionMeta.caseNumber || createCaseNumber(),
+  analyzedAt:new Date().toLocaleString("ko-KR"),
+  fileNames:uploadedFiles.map(item=>item.file.name),
+  criteria:Array.from(document.querySelectorAll('input[name="criteria"]:checked')).map(item=>item.value),
+  extraNote:document.getElementById("extraNote")?.value || ""
+ };
+}
+
+/* 담당자 검토 의견 반영 */
+function updateSentenceReview(index) {
+ if(!lastAnalysis[index])return;
+ const status=document.getElementById("reviewStatus_"+index);
+ const comment=document.getElementById("reviewComment_"+index);
+ lastAnalysis[index].review={
+  status:status ? status.value : "미검토",
+  comment:comment ? comment.value : ""
+ };
+}
+
+/* 화면의 검토 입력값을 분석 결과에 반영 */
+function collectReviewInputs() {
+ lastAnalysis.forEach((item,index)=>{
+  const status=document.getElementById("reviewStatus_"+index);
+  const comment=document.getElementById("reviewComment_"+index);
+  if(status && comment) {
+   item.review={status:status.value,comment:comment.value};
+  }
+ });
+}
+
+/* CSV 보고서 저장 */
+function csvCell(value) {
+ const text=String(value ?? "");
+ return '"' + text.replace(/"/g,'""') + '"';
+}
+
+function downloadReport() {
+ collectReviewInputs();
+ if(!lastAnalysis.length && !lastExaoneAnalysis && !lastGeminiAnalysis) {
+  alert("먼저 Gemini 또는 EXAONE AI 분석을 실행하세요.");
+  return;
+ }
+ downloadReportData({caseNumber:lastInspectionMeta.caseNumber,reviewerName:lastInspectionMeta.reviewerName,meta:lastInspectionMeta,analysis:lastAnalysis,exaoneInput:lastExaoneInput,exaoneAnalysis:lastExaoneAnalysis,geminiAnalysis:lastGeminiAnalysis,crossAnalysis:lastCrossAnalysis,tesseractOCR:lastTesseractOCR,geminiOCR:lastGeminiOCR,confirmedOCR:document.getElementById("ocrText")?.value || lastConfirmedOCR,geminiOCRModel:lastGeminiOCRModel,reviewItems:lastReviewItems,reviewerOverallNote:document.getElementById("reviewerOverallNote")?.value || ""});
+}
+
+function downloadReportData(report) {
+ const meta=report.meta || {};
+ const analysis=report.analysis || [];
+ const rows=[
+  ["검사 관리번호",report.caseNumber || meta.caseNumber || ""],
+  ["검사일시",meta.analyzedAt || ""],
+  ["검토 담당자",report.reviewerName || meta.reviewerName || ""],
+  ["검토 기록일시",report.reviewedAt || report.savedAt || ""],
+  ["콘텐츠 유형",meta.contentType || ""],
+  ["담당 부서",meta.department || ""],
+  ["제작 목적",meta.purpose || ""],
+  ["업로드 파일",(meta.fileNames || []).join("; ")],
+  ["검사 기준",(meta.criteria || []).join("; ")],
+  ["추가 검토 요청",meta.extraNote || ""],
+  ["Tesseract OCR 결과",report.tesseractOCR || ""],
+  ["Gemini OCR 결과",report.geminiOCR || ""],
+  ["Gemini OCR 모델",report.geminiOCRModel || ""],
+  ["담당자 확인 OCR 문구",report.confirmedOCR || ""],
+  ["Gemini 이미지 분석 결과",report.geminiAnalysis || ""],
+  ["EXAONE AI 분석 대상 문장",report.exaoneInput || ""],
+  ["EXAONE AI 분석 결과",report.exaoneAnalysis || ""],
+  ["Gemini + EXAONE 교차 분석 결과",report.crossAnalysis || ""],
+  ["최종 판정",report.finalDecision || "미판정"],
+  ["최종 승인 담당자",report.approverName || ""],
+  ["최종 판정 사유",report.approvalComment || ""],
+  ["최종 판정 일시",report.approvedAt || ""],
+  ["담당자 종합 검토 의견",report.reviewerOverallNote || ""],
+  [],
+  ["담당자 검토 항목","AI 분석 근거","이미지 위치","담당자 조치","담당자 의견"]
+ ];
+
+ (report.reviewItems || []).forEach(item=>{
+  rows.push([item.title || "",item.evidence || "",item.location || "",item.action || "미검토",item.note || ""]);
+ });
+
+ rows.push([], ["문장 번호","자동 분석 상태","분석 문장","발견 유형","발견 표현","부정·반대 문맥","자동 분석 설명","담당자 검토 상태","담당자 검토 의견"]);
+
+ analysis.forEach((item,index)=>{
+  const matches=item.matches || [];
+  if(matches.length===0) {
+   rows.push([index+1,item.status,item.sentence,"","","",item.explanation,item.review?.status || "미검토",item.review?.comment || ""]);
+  } else {
+   matches.forEach((match,matchIndex)=>{
+    rows.push([
+     matchIndex===0 ? index+1 : "",
+     matchIndex===0 ? item.status : "",
+     matchIndex===0 ? item.sentence : "",
+     match.category,
+     match.term,
+     match.negated ? "확인" : "미확인",
+     match.reason,
+     matchIndex===0 ? (item.review?.status || "미검토") : "",
+     matchIndex===0 ? (item.review?.comment || "") : ""
+    ]);
+   });
+  }
+ });
+
+ const csv=rows.map(row=>row.map(csvCell).join(",")).join("\r\n");
+ const blob=new Blob(["\uFEFF"+csv],{type:"text/csv;charset=utf-8;"});
+ const url=URL.createObjectURL(blob);
+ const link=document.createElement("a");
+ link.href=url;
+ link.download="공공콘텐츠_검사보고서_"+new Date().toISOString().slice(0,10)+".csv";
+ document.body.appendChild(link);
+ link.click();
+ link.remove();
+ URL.revokeObjectURL(url);
+}
+
+/* 안전한 텍스트 표시 */
+function escapeHTML(value) {
+ return String(value ?? "").replace(/[&<>"']/g,char=>({
+  "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#039;"
+ }[char]));
+}
+
+/* AI 분석 결과에서 담당자 검토 항목을 구성합니다. */
+function normalizeSectionHeading(value) {
+ return String(value || "").replace(/\s+/g,"").replace(/[·・:：]/g,"").trim().toLowerCase();
+}
+
+function getSectionText(source, headingNames) {
+ const text=String(source || "");
+ const regex=/\[([^\]]+)\]/g;
+ const matches=[...text.matchAll(regex)];
+ const wanted=new Set((headingNames || []).map(normalizeSectionHeading));
+ const isHeading=name=>wanted.has(normalizeSectionHeading(name));
+ for(let i=0;i<matches.length;i++) {
+  if(!isHeading(matches[i][1])) continue;
+  const start=matches[i].index+matches[i][0].length;
+  let end=text.length;
+  for(let j=i+1;j<matches.length;j++) {
+   if(isHeading(matches[j][1]) || /^(종합 위험 수준|종합 요약|두 AI의|Gemini에서만|EXAONE에서만|근거 및 확실성|수정 및 보완 권고|담당자|최종 검토 의견)/.test(matches[j][1].trim())) {
+    end=matches[j].index;
+    break;
+   }
+  }
+  return text.slice(start,end).trim();
+ }
+ return "";
+}
+
+function cleanChecklistLines(text) {
+ return String(text || "").split(/\r?\n/)
+  .map(line=>line.replace(/^\s*(?:[-•·*]|\d+[.)、])\s*/,"").trim())
+  .filter(line=>line.length>=5 && !/^없음$|^해당 없음$|^별도 확인 항목 없음$/i.test(line))
+  .slice(0,12);
+}
+
+function getRegionLocation(regions) {
+ if(!regions || !regions.length) return "위치 확인 필요 — AI가 확인 가능한 좌표를 제공하지 않았습니다.";
+ return regions.map(region=>{
+  const box=region.box_2d || [];
+  if(box.length!==4) return (region.label || "시각 요소")+": 위치 확인 필요";
+  return `${region.label || "시각 요소"} (이미지 내 좌표: 위 ${box[0]}/1000, 왼쪽 ${box[1]}/1000, 아래 ${box[2]}/1000, 오른쪽 ${box[3]}/1000)`;
+ }).join(" / ");
+}
+
+function renderImageEvidence() {
+ const target=document.getElementById("visualEvidenceList");
+ if(!target) return;
+ target.innerHTML="";
+ if(!lastImageAnalysisResults.length) {
+  target.innerHTML='<p class="empty">이미지 분석 결과가 아직 없습니다.</p>';
+  return;
+ }
+ lastImageAnalysisResults.forEach(result=>{
+  const card=document.createElement("div");
+  card.className="image-evidence-card";
+  const title=document.createElement("h4");
+  title.textContent="시각 요소 위치 확인 — "+result.filename;
+  card.appendChild(title);
+  const stage=document.createElement("div");
+  stage.className="image-evidence-stage";
+  const img=document.createElement("img");
+  img.src=result.url;
+  img.alt=result.filename+" 원본 이미지";
+  stage.appendChild(img);
+  let validCount=0;
+  (result.regions || []).forEach(region=>{
+   const box=region.box_2d || [];
+   if(box.length!==4 || !box.every(Number.isFinite)) return;
+   const [y1,x1,y2,x2]=box;
+   if(x1<0 || y1<0 || x2>1000 || y2>1000 || x2<=x1 || y2<=y1) return;
+   const marker=document.createElement("div");
+   marker.className="image-region";
+   marker.style.left=(x1/10)+"%";
+   marker.style.top=(y1/10)+"%";
+   marker.style.width=((x2-x1)/10)+"%";
+   marker.style.height=((y2-y1)/10)+"%";
+   const label=document.createElement("span");
+   label.className="image-region-label";
+   label.textContent=region.label || "확인 위치";
+   marker.appendChild(label);
+   stage.appendChild(marker);
+   validCount++;
+  });
+  card.appendChild(stage);
+  const note=document.createElement("p");
+  note.className=validCount ? "description" : "image-region-note";
+  note.textContent=validCount
+   ? `AI가 제시한 위치 ${validCount}곳을 표시했습니다. 표시 영역은 검토 보조용이며 원본 이미지와 대조해야 합니다.`
+   : "위치 확인 필요: AI가 검증 가능한 좌표를 반환하지 않았습니다. 특정 부위를 임의로 표시하지 않았습니다.";
+  card.appendChild(note);
+  if((result.regions || []).length) {
+   const list=document.createElement("ul");
+   (result.regions || []).forEach(region=>{
+    const li=document.createElement("li");
+    li.textContent=(region.label || "시각 요소")+" — "+(region.description || "상세 설명 없음");
+    list.appendChild(li);
+   });
+   card.appendChild(list);
+  }
+  target.appendChild(card);
+ });
+}
+
+function renderReviewerChecklist() {
+ const target=document.getElementById("reviewerChecklist");
+ if(!target) return;
+
+ // AI별로 흩어진 같은 쟁점을 주제별로 모아 담당자에게 한 번만 요청합니다.
+ const groups=[];
+ const handPattern=/손|손가락|손동작|손 모양|손 형태|제스처|finger|hand|gesture/i;
+ const textPattern=/문구|표현|문장|단어|문맥|맥락|차별|혐오|배제|비하|모욕|지역|성별|장애|외국인|특정 집단/i;
+ const factPattern=/사실|허위|오해|오인|과장|통계|근거|정확성|정보/i;
+ const rightsPattern=/저작권|초상권|상표권|지식재산|출처|인용|인물 사진/i;
+ const visualPattern=/상징|로고|기호|이미지|시각|복장|배경|물체|소품|인물|장면|표식/i;
+
+ function getGroup(title, matcher, fallback) {
+  let group=groups.find(item=>item.title===title);
+  if(!group) { group={title,evidence:[],locations:[],fallback}; groups.push(group); }
+  return group;
+ }
+ function addEvidence(line, source) {
+  const clean=String(line || "").replace(/\s+/g," ").trim();
+  if(clean.length<5) return;
+  let title="기타 확인사항", fallback="AI가 제시한 추가 확인 쟁점을 원본 자료와 대조하세요.";
+  if(handPattern.test(clean)) {
+   title="손·손가락 및 제스처 확인";
+   fallback="해당 손의 실제 모양과 동작, 주변 상황을 원본 이미지에서 한 번에 확인하세요.";
+  } else if(rightsPattern.test(clean)) {
+   title="저작권·초상권 등 권리 확인";
+   fallback="이미지와 문구의 사용 권한, 출처 및 인물 식별 가능성을 확인하세요.";
+  } else if(factPattern.test(clean)) {
+   title="사실관계 및 오해 가능성 확인";
+   fallback="주장·수치·정보의 근거와 일반 이용자가 오해할 가능성을 확인하세요.";
+  } else if(textPattern.test(clean)) {
+   title="문구·표현 및 맥락 확인";
+   fallback="OCR 원문과 앞뒤 문맥을 함께 보고 특정 집단을 배제하거나 낮춰 표현하는지 확인하세요.";
+  } else if(visualPattern.test(clean)) {
+   title="이미지 속 상징·시각 요소 확인";
+   fallback="해당 시각 요소가 실제로 무엇인지, 사용 맥락과 함께 확인하세요.";
+  }
+  const group=getGroup(title,null,fallback);
+  const normalized=clean.toLowerCase().replace(/[\s.,;:!?·•\-]/g,"");
+  if(!group.evidence.some(value=>value.toLowerCase().replace(/[\s.,;:!?·•\-]/g,"")===normalized)) {
+   group.evidence.push((source ? "["+source+"] " : "")+clean);
+  }
+ }
+
+ const crossSection=getSectionText(lastCrossAnalysis,["담당자 최종 확인 사항"]);
+ const exaoneSection=getSectionText(lastExaoneAnalysis,["담당자 추가 확인 사항","담당자 최종 확인 사항","담당자 확인 사항"]);
+ const geminiHandSection=getSectionText(lastGeminiAnalysis,["손·신체 형태 검토","손/신체 형태 검토","담당자 추가 확인 사항"]);
+ cleanChecklistLines(crossSection).forEach(line=>addEvidence(line,"AI 비교 결과"));
+ cleanChecklistLines(exaoneSection).forEach(line=>addEvidence(line,"EXAONE 통합 분석"));
+ cleanChecklistLines(geminiHandSection).forEach(line=>addEvidence(line,"Gemini 이미지 분석"));
+
+ // 손·손가락 관련 결과와 좌표는 출처가 달라도 반드시 한 항목으로 합칩니다.
+ const handRegions=(lastImageAnalysisResults || []).flatMap(item=>(item.regions || [])
+  .filter(region=>handPattern.test((region.label || "")+" "+(region.description || "")))
+  .map(region=>({ ...region, filename:item.filename })));
+ const handMentioned=handPattern.test((lastGeminiAnalysis || "")+" "+(lastExaoneAnalysis || "")+" "+(lastCrossAnalysis || "")) || handRegions.length>0;
+ if(handMentioned) {
+  const handGroup=getGroup("손·손가락 및 제스처 확인",null,"손의 실제 모양과 동작, 주변 상황을 원본 이미지에서 확인하세요.");
+  const handEvidenceLines=String(lastGeminiAnalysis || "").split(/\r?\n/).map(line=>line.trim()).filter(line=>line && handPattern.test(line));
+  handEvidenceLines.forEach(line=>{
+   const normalized=line.toLowerCase().replace(/[\s.,;:!?·•\-]/g,"");
+   if(!handGroup.evidence.some(value=>value.toLowerCase().replace(/[\s.,;:!?·•\-]/g,"")===normalized)) handGroup.evidence.push("[Gemini 이미지 분석] "+line);
+  });
+  const handLocation=handRegions.length
+   ? handRegions.map(region=>region.filename+" — "+getRegionLocation([region])).join(" / ")
+   : "위치 확인 필요 — AI가 특정 좌표를 제공하지 않았으므로 원본 이미지에서 직접 확인하세요.";
+  handGroup.locations.push(handLocation);
+ }
+
+ // 손 관련이 아닌 시각 좌표는 동일한 시각 요소 항목으로 묶습니다.
+ (lastImageAnalysisResults || []).forEach(result=>{
+  (result.regions || []).forEach(region=>{
+   if(handPattern.test((region.label || "")+" "+(region.description || ""))) return;
+   const title="이미지 속 상징·시각 요소 확인";
+   const group=getGroup(title,null,"표시된 시각 요소의 실체와 콘텐츠 안에서의 의미를 확인하세요.");
+   const evidence=(region.label || "시각 요소")+" — "+(region.description || "Gemini가 확인이 필요한 요소로 표시했습니다.");
+   if(!group.evidence.includes(evidence)) group.evidence.push("[Gemini 이미지 분석] "+evidence);
+   const location=result.filename+" — "+getRegionLocation([region]);
+   if(!group.locations.includes(location)) group.locations.push(location);
+  });
+ });
+
+ // 동일한 주제의 근거는 한 카드에 모으고, 완전히 같은 문장은 제거합니다.
+ const orderedTitles=["손·손가락 및 제스처 확인","문구·표현 및 맥락 확인","이미지 속 상징·시각 요소 확인","사실관계 및 오해 가능성 확인","저작권·초상권 등 권리 확인","기타 확인사항"];
+ groups.sort((a,b)=>(orderedTitles.indexOf(a.title)<0?99:orderedTitles.indexOf(a.title))-(orderedTitles.indexOf(b.title)<0?99:orderedTitles.indexOf(b.title)));
+ lastReviewItems=groups.map(group=>({
+  title:group.title,
+  evidence:[...new Set(group.evidence)].join("\n\n") || group.fallback,
+  location:group.locations.length ? [...new Set(group.locations)].join("\n") : (group.title==="문구·표현 및 맥락 확인" ? "OCR로 확인한 문구와 원본 이미지의 위치를 대조하세요." : "해당 사항의 근거 위치를 원본 자료에서 확인하세요."),
+  action:"미검토",note:""
+ }));
+
+ if(!lastReviewItems.length && (lastGeminiAnalysis || lastExaoneAnalysis || lastCrossAnalysis)) {
+  lastReviewItems.push({title:"AI 분석 결과 최종 대조",evidence:"자동으로 분류된 개별 확인 사항이 없습니다. AI 분석 원문과 원본 콘텐츠를 대조해 누락된 쟁점이 없는지 확인하세요.",location:"원본 콘텐츠 전체",action:"미검토",note:""});
+ }
+ if(!lastReviewItems.length) {
+  target.innerHTML='<p class="empty">AI 분석을 완료하면 담당자가 검토할 항목이 여기에 자동으로 정리됩니다.</p>';
+  return;
+ }
+ target.innerHTML=lastReviewItems.map((item,index)=>`<div class="review-item">
+  <h4>${index+1}. ${escapeHTML(item.title)}</h4>
+  <div class="review-evidence"><strong>확인할 내용 및 AI 근거</strong>
+${escapeHTML(item.evidence)}
+
+<strong>확인 위치</strong>
+${escapeHTML(item.location)}</div>
+  <div class="review-action-grid">
+   <div class="field"><label>담당자 조치</label><select id="reviewAction_${index}" onchange="updateReviewerAction(${index})"><option ${item.action==="미검토"?"selected":""}>미검토</option><option ${item.action==="문제없음"?"selected":""}>문제없음</option><option ${item.action==="수정 필요"?"selected":""}>수정 필요</option><option ${item.action==="추가 확인 필요"?"selected":""}>추가 확인 필요</option><option ${item.action==="사용 보류"?"selected":""}>사용 보류</option></select></div>
+   <div class="field"><label>담당자 검토 의견 및 조치 내용</label><textarea id="reviewNote_${index}" rows="2" placeholder="확인한 사실, 수정 요청 또는 후속 조치를 입력하세요." oninput="updateReviewerAction(${index})">${escapeHTML(item.note || "")}</textarea></div>
+  </div>
+ </div>`).join("");
+}
+
+function updateReviewerAction(index) {
+ if(!lastReviewItems[index]) return;
+ const action=document.getElementById("reviewAction_"+index);
+ const note=document.getElementById("reviewNote_"+index);
+ lastReviewItems[index].action=action ? action.value : "미검토";
+ lastReviewItems[index].note=note ? note.value : "";
+}
+
+function collectReviewInputs() {
+ // 기존 문장별 검토 기록이 남아 있는 과거 데이터도 그대로 수집합니다.
+ (lastAnalysis || []).forEach((item,index)=>{
+  const status=document.getElementById("reviewStatus_"+index);
+  const comment=document.getElementById("reviewComment_"+index);
+  if(status && comment) item.review={status:status.value,comment:comment.value};
+ });
+ lastReviewItems.forEach((item,index)=>updateReviewerAction(index));
+ const overall=document.getElementById("reviewerOverallNote");
+ if(overall) lastInspectionMeta.reviewerOverallNote=overall.value;
+}
+
+/* Gemini 이미지 분석 + OCR + EXAONE 통합 분석 */
+async function analyzeIntegratedContent() {
+ const button=document.getElementById("integratedAnalyzeButton");
+ const status=document.getElementById("integratedStatus");
+ const geminiBox=document.getElementById("geminiResult");
+ const integratedBox=document.getElementById("integratedResult");
+ const crossBox=document.getElementById("crossResult");
+ const ocrText=document.getElementById("ocrText")?.value.trim() || "";
+ lastConfirmedOCR=ocrText;
+
+ if(!uploadedFiles.length) {
+  alert("먼저 JPG, PNG 또는 WEBP 이미지 파일을 업로드하세요.");
+  return;
+ }
+
+ button.disabled=true;
+ geminiBox.style.display="block";
+ integratedBox.style.display="block";
+ crossBox.style.display="block";
+ geminiBox.textContent="Gemini가 업로드한 이미지를 분석하고 있습니다.";
+ integratedBox.textContent="이미지 분석이 끝난 뒤 EXAONE 통합 검토를 진행합니다.";
+ crossBox.textContent="EXAONE 분석이 완료되면 두 AI의 교차분석을 진행합니다.";
+ lastCrossAnalysis="";
+
+ // EXAONE 일시 오류(502/503/504 또는 네트워크 오류)는 1회 재시도합니다.
+ async function postJsonWithRetry(url, payload, label) {
+  let lastError;
+  for(let attempt=1;attempt<=2;attempt++) {
+   try {
+    const response=await fetch(url,{
+     method:"POST",
+     headers:{"Content-Type":"application/json"},
+     credentials:"same-origin",
+     body:JSON.stringify(payload)
+    });
+    const data=await response.json().catch(()=>({}));
+    if(response.ok) return data;
+    const message=data.detail || label+" 실패 (HTTP "+response.status+")";
+    if(attempt===1 && [502,503,504].includes(response.status)) {
+     status.textContent=label+" 일시 오류. 잠시 후 한 번 더 시도합니다.";
+     await new Promise(resolve=>setTimeout(resolve,2500));
+     continue;
+    }
+    throw new Error(message);
+   } catch(error) {
+    lastError=error;
+    if(attempt===1 && (error instanceof TypeError || /Failed to fetch|NetworkError/i.test(error.message))) {
+     status.textContent=label+" 연결이 불안정합니다. 한 번 더 시도합니다.";
+     await new Promise(resolve=>setTimeout(resolve,2500));
+     continue;
+    }
+    throw error;
+   }
+  }
+  throw lastError || new Error(label+" 요청에 실패했습니다.");
+ }
+
+ try {
+  const imageResults=[];
+  lastImageAnalysisResults=[];
+
+  for(let i=0;i<uploadedFiles.length;i++) {
+   const item=uploadedFiles[i];
+   if(item.file.size > 10 * 1024 * 1024) {
+    throw new Error(item.file.name + " 파일이 10MB를 초과합니다. Gemini 분석은 파일당 10MB 이하로 진행해 주세요.");
+   }
+   status.textContent=`Gemini 이미지 분석 중 (${i+1}/${uploadedFiles.length}): ${item.file.name}`;
+   const formData=new FormData();
+   formData.append("file",item.file,item.file.name);
+   const response=await fetch("/api/analyze-image",{method:"POST",body:formData,credentials:"same-origin"});
+   const data=await response.json();
+   if(!response.ok) throw new Error(data.detail || "Gemini 이미지 분석 실패 (HTTP "+response.status+")");
+   const resultText=typeof data.analysis==="string" ? data.analysis : JSON.stringify(data.analysis,null,2);
+   const imageResult={filename:item.file.name,url:item.url,model:data.model || "응답 모델 정보 없음",analysis:resultText,regions:Array.isArray(data.regions)?data.regions:[]};
+   lastImageAnalysisResults.push(imageResult);
+   imageResults.push("파일명: "+item.file.name+"\n사용 모델: "+imageResult.model+"\n"+resultText);
+  }
+
+  lastGeminiAnalysis=imageResults.join("\n\n--------------------\n\n");
+  geminiBox.innerHTML="";
+  const geminiHeading=document.createElement("h3");
+  geminiHeading.textContent="Gemini 이미지 분석 결과";
+  const geminiPre=document.createElement("pre");
+  geminiPre.style.whiteSpace="pre-wrap";
+  geminiPre.style.wordBreak="break-word";
+  geminiPre.style.fontFamily="inherit";
+  geminiPre.textContent=lastGeminiAnalysis;
+  geminiBox.append(geminiHeading,geminiPre);
+  renderImageEvidence();
+
+  const integratedInput=
+   "[OCR에서 추출한 이미지 문구]\n"+(ocrText || "OCR 문구 없음")+
+   "\n\n[Gemini 이미지 시각 분석 결과]\n"+lastGeminiAnalysis+
+   "\n\n위 OCR 문구와 이미지 시각 분석 결과를 함께 고려하여 공공기관 홍보 콘텐츠의 위험 요소를 종합 검토해 주세요. "+
+   "관찰된 사실과 추정, 맥락상 논란 가능성을 구분하고, 확인되지 않은 상징이나 의도를 단정하지 마세요. "+
+   "마지막에 종합 위험 수준, 근거, 문구와 이미지의 상호 맥락, 수정 제안, 담당자 추가 확인 사항을 작성하세요.";
+
+  status.textContent="EXAONE이 OCR 문구와 이미지 분석 결과를 종합 검토하고 있습니다.";
+  const exaoneData=await postJsonWithRetry(
+   "/api/analyze-text",
+   {message:integratedInput},
+   "EXAONE 통합 분석"
+  );
+  let exaoneOutput=exaoneData.analysis || exaoneData.result || exaoneData.answer || "";
+  if(typeof exaoneOutput!=="string") exaoneOutput=JSON.stringify(exaoneOutput,null,2);
+  if(!exaoneOutput) exaoneOutput=JSON.stringify(exaoneData,null,2);
+
+  lastExaoneInput=integratedInput;
+  lastExaoneAnalysis=exaoneOutput;
+  lastConfirmedOCR=ocrText;
+
+  // 교차분석이 실패하더라도 이미 성공한 Gemini/EXAONE 결과는 먼저 화면에 표시합니다.
+  integratedBox.innerHTML="";
+  const heading=document.createElement("h3");
+  heading.textContent="EXAONE 종합 위험 분석 결과";
+  const pre=document.createElement("pre");
+  pre.style.whiteSpace="pre-wrap";
+  pre.style.wordBreak="break-word";
+  pre.style.fontFamily="inherit";
+  pre.style.lineHeight="1.7";
+  pre.textContent=exaoneOutput;
+  integratedBox.append(heading,pre);
+
+  lastInspectionMeta={
+   ...lastInspectionMeta,
+   contentType:document.getElementById("contentType")?.value || lastInspectionMeta.contentType || "",
+   department:document.getElementById("department")?.value || lastInspectionMeta.department || "",
+   purpose:document.getElementById("purpose")?.value || lastInspectionMeta.purpose || "",
+   reviewerName:document.getElementById("reviewerName")?.value.trim() || lastInspectionMeta.reviewerName || "미입력",
+   caseNumber:lastInspectionMeta.caseNumber || createCaseNumber(),
+   analyzedAt:new Date().toLocaleString("ko-KR"),
+   fileNames:uploadedFiles.map(item=>item.file.name),
+   criteria:Array.from(document.querySelectorAll('input[name="criteria"]:checked')).map(item=>item.value),
+   extraNote:document.getElementById("extraNote")?.value || ""
+  };
+
+  status.textContent="Gemini와 EXAONE 분석은 완료됐습니다. 이제 교차분석을 요청합니다.";
+  try {
+   const crossData=await postJsonWithRetry(
+    "/api/analyze-cross",
+    {
+     gemini_analysis:lastGeminiAnalysis,
+     exaone_analysis:lastExaoneAnalysis,
+     confirmed_ocr_text:ocrText
+    },
+    "AI 교차분석"
+   );
+   lastCrossAnalysis=crossData.analysis || crossData.result || crossData.answer || "";
+   if(typeof lastCrossAnalysis!=="string") lastCrossAnalysis=JSON.stringify(lastCrossAnalysis,null,2);
+   if(!lastCrossAnalysis) lastCrossAnalysis=JSON.stringify(crossData,null,2);
+
+   crossBox.innerHTML="";
+   const crossHeading=document.createElement("h3");
+   crossHeading.textContent="Gemini + EXAONE AI 통합 비교·종합 결과";
+   const crossIntro=document.createElement("p");
+   crossIntro.className="description";
+   crossIntro.textContent="핵심 판단을 먼저 확인하고, 세부 근거와 AI별 원문은 아래에서 펼쳐볼 수 있습니다. 최종 판단은 담당자가 수행합니다.";
+
+   // AI 교차분석 원문에서 제목별 내용을 분리합니다. 원문 전체는 아래 상세 항목에 보존합니다.
+   const headingNames=["종합 위험 수준","종합 요약","두 AI의 공통 발견 사항","Gemini에서만 발견한 사항","EXAONE에서만 발견한 사항","두 AI의 판단 차이","근거 및 확실성","수정 및 보완 권고","담당자 최종 확인 사항","담당자 확인 사항","담당자 추가 확인 사항","담당자 확인 체크포인트","추가 확인 사항","최종 확인 사항","최종 검토 의견"];
+   const sectionMap={};
+   const headingPattern=/\[([^\]]+)\]/g;
+   const matches=[...lastCrossAnalysis.matchAll(headingPattern)];
+   for(let i=0;i<matches.length;i++) {
+    const name=matches[i][1].trim();
+    if(!headingNames.includes(name)) continue;
+    const start=matches[i].index+matches[i][0].length;
+    let end=lastCrossAnalysis.length;
+    for(let j=i+1;j<matches.length;j++) {
+     if(headingNames.includes(matches[j][1].trim())) { end=matches[j].index; break; }
+    }
+    sectionMap[name]=lastCrossAnalysis.slice(start,end).trim();
+   }
+   const riskText=(sectionMap["종합 위험 수준"] || "판단 정보 없음").replace(/\*\*/g,"").trim();
+   const riskMatch=riskText.match(/\b(낮음|보통|높음)\b/);
+   const riskLevel=riskMatch ? riskMatch[1] : "확인 필요";
+   const summaryText=sectionMap["종합 요약"] || sectionMap["최종 검토 의견"] || "AI 교차분석 결과의 세부 내용을 아래 항목에서 확인해 주세요.";
+   // 교차분석의 제목 표현이 달라도 확인 사항을 찾고,
+   // 교차분석에 없으면 EXAONE·Gemini 원문에서 보완합니다.
+   const checkAliases=["담당자 최종 확인 사항","담당자 확인 사항","담당자 추가 확인 사항","담당자 확인 체크포인트","추가 확인 사항","최종 확인 사항"];
+   let checkText="";
+   for(const alias of checkAliases) {
+    if(sectionMap[alias] && sectionMap[alias].trim()) { checkText=sectionMap[alias].trim(); break; }
+   }
+   if(!checkText) checkText=getSectionText(lastExaoneAnalysis,checkAliases);
+   if(!checkText) checkText=getSectionText(lastGeminiAnalysis,["담당자 추가 확인 사항","담당자 확인 사항","손·신체 형태 검토","손/신체 형태 검토"]);
+   if(!checkText) checkText="AI 응답에서 별도 확인 항목을 찾지 못했습니다. 세부 비교 및 AI 원문을 확인해 주세요.";
+   const checkLines=cleanChecklistLines(checkText);
+   const checkCount=checkLines.length;
+
+   const dashboard=document.createElement("div");
+   dashboard.className="cross-dashboard";
+   const hero=document.createElement("div");
+   hero.className="cross-hero";
+   const riskCard=document.createElement("div");
+   riskCard.className="cross-risk";
+   const riskLabel=document.createElement("small");
+   riskLabel.textContent="AI 종합 위험 수준";
+   const riskValue=document.createElement("strong");
+   riskValue.textContent=riskLevel;
+   const riskNote=document.createElement("small");
+   riskNote.textContent="담당자 최종 판단 전 참고 의견";
+   riskCard.append(riskLabel,riskValue,riskNote);
+   const keyCard=document.createElement("div");
+   keyCard.className="cross-key";
+   const keyTitle=document.createElement("strong");
+   keyTitle.textContent="핵심 판단 요약";
+   const keyBody=document.createElement("p");
+   keyBody.textContent=summaryText;
+   keyBody.style.margin="8px 0 0";
+   keyCard.append(keyTitle,keyBody);
+   hero.append(riskCard,keyCard);
+   dashboard.append(hero);
+
+   const sectionsPanel=document.createElement("section");
+   sectionsPanel.className="cross-section";
+   const sectionsTitle=document.createElement("h4");
+   sectionsTitle.textContent="세부 비교 및 검토 내용";
+   sectionsPanel.appendChild(sectionsTitle);
+   const orderedSections=[
+    ["두 AI의 공통 발견 사항","공통적으로 관찰하거나 우려한 내용"],
+    ["두 AI의 판단 차이","Gemini와 EXAONE의 관점 차이"],
+    ["Gemini에서만 발견한 사항","이미지 중심 분석에서 추가로 발견한 내용"],
+    ["EXAONE에서만 발견한 사항","문구·맥락 분석에서 추가로 발견한 내용"],
+    ["근거 및 확실성","관찰 사실, 추정, 미확인 정보의 구분"],
+    ["수정 및 보완 권고","콘텐츠 수정 또는 보완 방향"],
+    ["담당자 최종 확인 사항","실무자가 확인할 후속 조치"],
+    ["최종 검토 의견","AI의 최종 종합 의견"]
+   ];
+   orderedSections.forEach(([name,description])=>{
+    if(!sectionMap[name]) return;
+    const details=document.createElement("details");
+    details.open=(name==="두 AI의 공통 발견 사항" || name==="두 AI의 판단 차이" || name==="담당자 최종 확인 사항");
+    const summary=document.createElement("summary");
+    summary.textContent=name+" — "+description;
+    const body=document.createElement("pre");
+    body.textContent=sectionMap[name];
+    details.append(summary,body);
+    sectionsPanel.appendChild(details);
+   });
+   dashboard.appendChild(sectionsPanel);
+
+   const checkPanel=document.createElement("section");
+   checkPanel.className="cross-section";
+   const checkTitle=document.createElement("h4");
+   checkTitle.textContent="담당자 확인 체크포인트";
+   if(checkCount>0) {
+    const countBadge=document.createElement("span");
+    countBadge.className="cross-check-count";
+    countBadge.textContent=checkCount+"개 항목";
+    checkTitle.appendChild(countBadge);
+   }
+   const checkBody=document.createElement("pre");
+   checkBody.textContent=checkLines.length ? checkLines.map((line,index)=>(index+1)+". "+line).join("\n") : checkText;
+   checkPanel.append(checkTitle,checkBody);
+   dashboard.appendChild(checkPanel);
+   crossBox.append(crossHeading,crossIntro,dashboard);
+
+   const aiDetails=document.createElement("div");
+   aiDetails.className="cross-ai-details";
+   const aiHeading=document.createElement("h4");
+   aiHeading.textContent="추가 원문 확인 (필요할 때 펼쳐보기)";
+   aiDetails.appendChild(aiHeading);
+   const exaoneNote=document.createElement("p");
+   exaoneNote.className="description";
+   exaoneNote.textContent="EXAONE의 전체 통합 분석은 위 ‘EXAONE 종합 위험 분석 결과’에서 확인할 수 있습니다. 동일한 원문을 중복 표시하지 않습니다.";
+   aiDetails.appendChild(exaoneNote);
+   [["Gemini 이미지 분석 원문",lastGeminiAnalysis],["교차분석 전체 원문",lastCrossAnalysis]].forEach(([label,value])=>{
+    const details=document.createElement("details");
+    const summary=document.createElement("summary");
+    summary.textContent=label;
+    const pre=document.createElement("pre");
+    pre.textContent=value;
+    details.append(summary,pre);
+    aiDetails.appendChild(details);
+   });
+   crossBox.appendChild(aiDetails);
+   renderReviewerChecklist();
+   status.textContent="Gemini 이미지 분석, EXAONE 통합 분석 및 AI 결과 비교가 모두 완료되었습니다.";
+  } catch(crossError) {
+   console.error("AI 교차분석 오류:",crossError);
+   lastCrossAnalysis="교차분석 실패: "+crossError.message;
+   crossBox.innerHTML="";
+   const crossErrorHeading=document.createElement("h3");
+   crossErrorHeading.textContent="AI 교차분석을 완료하지 못했습니다.";
+   const crossErrorText=document.createElement("p");
+   crossErrorText.textContent=crossError.message+"\nGemini 이미지 분석과 EXAONE 통합 분석 결과는 위에 보존되어 있습니다.";
+   crossBox.append(crossErrorHeading,crossErrorText);
+   renderReviewerChecklist();
+   status.textContent="Gemini와 EXAONE 단독 분석은 완료됐지만 교차분석에 실패했습니다.";
+  }
+
+
+ } catch(error) {
+  console.error("통합 분석 오류:",error);
+  status.textContent="통합 분석 중 오류가 발생했습니다.";
+  // Gemini 결과가 이미 있으면 지우지 않고 오류 메시지만 추가합니다.
+  const errorText=document.createElement("p");
+  errorText.style.color="#b45309";
+  errorText.textContent="다음 단계 진행 실패: "+error.message;
+  integratedBox.appendChild(errorText);
+ } finally {
+  button.disabled=false;
+ }
+}
+
+/* 검사 요청 구성 */
+function prepareInspection() {
+ if(!uploadedFiles.length){alert("파일을 업로드하세요.");return;}
+
+ const department=document.getElementById("department").value;
+ if(!department){alert("담당 부서를 선택하세요.");return;}
+
+ const selected=Array.from(document.querySelectorAll('input[name="criteria"]:checked')).map(x=>x.value);
+ if(!selected.length){alert("검사 기준을 선택하세요.");return;}
+
+ const result=document.getElementById("requestResult");
+ result.style.display="block";
+ result.innerHTML="";
+
+ const lines=[
+  "콘텐츠 유형: "+document.getElementById("contentType").value,
+  "담당 부서: "+department,
+  "제작 목적: "+(document.getElementById("purpose").value||"미입력"),
+  "업로드 파일: "+uploadedFiles.length+"개",
+  "검사 기준: "+selected.join(", "),
+  "OCR 추출 문자: "+(document.getElementById("ocrText").value.trim()?"있음":"없음"),
+  "추가 요청: "+(document.getElementById("extraNote").value||"없음"),
+  "상태: 실제 AI 분석 엔진 연결 대기"
+ ];
+
+ const title=document.createElement("h3");
+ title.textContent="검사 요청 구성이 완료되었습니다.";
+ result.appendChild(title);
+
+ lines.forEach(line=>{
+  const p=document.createElement("p");
+  p.textContent=line;
+  result.appendChild(p);
+ });
+}
+
+/* 첫 화면 */
+showPage("inspection",document.querySelector("nav button"));
+
+initializeAuthentication();
+</script>
+</body>
+</html>
