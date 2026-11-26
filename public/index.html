@@ -47,9 +47,6 @@ input,select,textarea { width:100%; padding:11px; border:1px solid #D5DEE8; bord
 .ocr-progress { background:#E6ECF2; height:9px; border-radius:10px; overflow:hidden; margin:10px 0; }
 .ocr-progress-bar { height:100%; width:0; background:#31836A; transition:width .2s; }
 .ocr-output { min-height:150px; line-height:1.7; resize:vertical; }
-.criteria-grid { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
-.criteria-item { border:1px solid #E0E6ED; border-radius:8px; padding:12px; font-size:13px; }
-.criteria-item input { width:auto; margin-right:7px; }
 .comparison-grid { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
 .comparison-card { background:#F8FAFC; border:1px solid #DCE5EF; border-radius:9px; padding:15px; min-width:0; }
 .comparison-card h4 { margin:0 0 10px; color:#17365D; }
@@ -89,7 +86,6 @@ input,select,textarea { width:100%; padding:11px; border:1px solid #D5DEE8; bord
  aside { width:100%; }
  nav { display:grid; grid-template-columns:1fr 1fr; }
  main { padding:17px; }
- .criteria-grid { grid-template-columns:1fr; }
 }
 
 /* ===== METAL BLUE / RAISED INSPECTION THEME ===== */
@@ -578,22 +574,7 @@ function showInspection() {
   </div>
   <div class="field"><label>담당자 종합 검토 의견</label><textarea id="reviewerOverallNote" rows="3" placeholder="검토 결과, 수정 요청사항, 추가 확인 내용 등을 기록하세요."></textarea></div>
  </section>
-
- <section class="panel">
-  <h3>6. 세부 검사 기준</h3>
-  <div class="criteria-grid">
-   <label class="criteria-item"><input type="checkbox" name="criteria" value="정치적 중립성" checked> 정치적 중립성</label>
-   <label class="criteria-item"><input type="checkbox" name="criteria" value="차별·혐오 표현" checked> 차별·혐오 표현</label>
-   <label class="criteria-item"><input type="checkbox" name="criteria" value="사회적 갈등" checked> 사회적 갈등</label>
-   <label class="criteria-item"><input type="checkbox" name="criteria" value="인권·인격권" checked> 인권·인격권</label>
-   <label class="criteria-item"><input type="checkbox" name="criteria" value="저작권" checked> 저작권·지식재산권</label>
-   <label class="criteria-item"><input type="checkbox" name="criteria" value="허위·오해 정보" checked> 허위·오해 정보</label>
-   <label class="criteria-item"><input type="checkbox" name="criteria" value="공공기관 표현" checked> 공공기관 표현 적절성</label>
-  </div>
-  <div class="field"><label>추가 검토 요청사항</label><textarea id="extraNote" placeholder="참고할 내용을 입력하세요."></textarea></div>
-  <button class="primary" onclick="prepareInspection()">검사 요청 구성하기</button>
-  <div id="requestResult" class="result-box"></div>
- </section>`;
+`;
  setupUpload();
  renderFiles();
  renderReviewerChecklist();
@@ -1030,9 +1011,7 @@ function analyzeSentences() {
   reviewerName:document.getElementById("reviewerName")?.value.trim() || "미입력",
   caseNumber:lastInspectionMeta.caseNumber || createCaseNumber(),
   analyzedAt:new Date().toLocaleString("ko-KR"),
-  fileNames:uploadedFiles.map(item=>item.file.name),
-  criteria:Array.from(document.querySelectorAll('input[name="criteria"]:checked')).map(item=>item.value),
-  extraNote:document.getElementById("extraNote")?.value || ""
+  fileNames:uploadedFiles.map(item=>item.file.name)
  };
 }
 
@@ -1085,8 +1064,6 @@ function downloadReportData(report) {
   ["담당 부서",meta.department || ""],
   ["제작 목적",meta.purpose || ""],
   ["업로드 파일",(meta.fileNames || []).join("; ")],
-  ["검사 기준",(meta.criteria || []).join("; ")],
-  ["추가 검토 요청",meta.extraNote || ""],
   ["Tesseract OCR 결과",report.tesseractOCR || ""],
   ["Gemini OCR 결과",report.geminiOCR || ""],
   ["Gemini OCR 모델",report.geminiOCRModel || ""],
@@ -1515,9 +1492,7 @@ async function analyzeIntegratedContent() {
    reviewerName:document.getElementById("reviewerName")?.value.trim() || lastInspectionMeta.reviewerName || "미입력",
    caseNumber:lastInspectionMeta.caseNumber || createCaseNumber(),
    analyzedAt:new Date().toLocaleString("ko-KR"),
-   fileNames:uploadedFiles.map(item=>item.file.name),
-   criteria:Array.from(document.querySelectorAll('input[name="criteria"]:checked')).map(item=>item.value),
-   extraNote:document.getElementById("extraNote")?.value || ""
+   fileNames:uploadedFiles.map(item=>item.file.name)
   };
 
   status.textContent="Gemini와 EXAONE 분석은 완료됐습니다. 이제 교차분석을 요청합니다.";
@@ -1690,41 +1665,6 @@ async function analyzeIntegratedContent() {
  }
 }
 
-/* 검사 요청 구성 */
-function prepareInspection() {
- if(!uploadedFiles.length){alert("파일을 업로드하세요.");return;}
-
- const department=document.getElementById("department").value;
- if(!department){alert("담당 부서를 선택하세요.");return;}
-
- const selected=Array.from(document.querySelectorAll('input[name="criteria"]:checked')).map(x=>x.value);
- if(!selected.length){alert("검사 기준을 선택하세요.");return;}
-
- const result=document.getElementById("requestResult");
- result.style.display="block";
- result.innerHTML="";
-
- const lines=[
-  "콘텐츠 유형: "+document.getElementById("contentType").value,
-  "담당 부서: "+department,
-  "제작 목적: "+(document.getElementById("purpose").value||"미입력"),
-  "업로드 파일: "+uploadedFiles.length+"개",
-  "검사 기준: "+selected.join(", "),
-  "OCR 추출 문자: "+(document.getElementById("ocrText").value.trim()?"있음":"없음"),
-  "추가 요청: "+(document.getElementById("extraNote").value||"없음"),
-  "상태: 실제 AI 분석 엔진 연결 대기"
- ];
-
- const title=document.createElement("h3");
- title.textContent="검사 요청 구성이 완료되었습니다.";
- result.appendChild(title);
-
- lines.forEach(line=>{
-  const p=document.createElement("p");
-  p.textContent=line;
-  result.appendChild(p);
- });
-}
 
 /* 첫 화면 */
 showPage("inspection",document.querySelector("nav button"));
