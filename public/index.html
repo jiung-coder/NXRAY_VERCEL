@@ -556,6 +556,16 @@ function showInspection() {
   <div id="geminiResult" class="result-box"></div>
   <div id="integratedResult" class="result-box"></div>
   <div id="crossResult" class="result-box"></div>
+
+  <div style="margin-top:20px; padding:16px; background:#EAF1F7; border:1px solid #B9CDDC; border-radius:10px;">
+   <strong style="color:#173B59;">검사 결과 보고서</strong>
+   <p class="description" style="margin:8px 0 12px;">
+    OCR, Gemini, EXAONE, AI 교차분석 및 담당자 검토 내용을 엑셀에서 열 수 있는 CSV 파일로 저장합니다.
+   </p>
+   <button class="primary" type="button" onclick="downloadReport()">
+    ↓ 검사 결과 CSV 저장
+   </button>
+  </div>
  </section>
 
  <section class="panel" id="staffReviewPanel">
